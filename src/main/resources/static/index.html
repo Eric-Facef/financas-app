@@ -97,9 +97,27 @@
       <div id="summary" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
       <div id="accGroups" class="space-y-5"></div>
 
+      <!-- Sincronização com o banco (Pluggy): só aparece se a integração estiver ligada para este usuário -->
+      <div id="pluggyCard" class="card hidden">
+        <div class="flex items-center justify-between gap-3">
+          <div class="min-w-0"><h2 class="font-semibold">Sincronização com o banco</h2>
+            <p id="pluggyInfo" class="text-xs text-slate-400 mt-1"></p></div>
+          <button id="pluggySync" type="button" class="btn" style="width:auto;padding:.6rem 1rem">Sincronizar agora</button>
+        </div>
+      </div>
+
+      <!-- Importados do banco (ou ligados de forma ambígua) esperando conferência -->
+      <div id="reviewCard" class="card hidden">
+        <div class="flex items-center justify-between gap-3 mb-3">
+          <h2 class="font-semibold">Para revisar <span id="reviewCount" class="text-amber-400"></span></h2>
+          <button id="reviewAll" type="button" class="text-xs text-cyan-400">Marcar todas como revisadas</button>
+        </div>
+        <div id="reviewList" class="space-y-2 max-h-[24rem] overflow-y-auto"></div>
+      </div>
+
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
         <form id="txForm" class="card space-y-3">
-          <h2 class="font-semibold">Novo lançamento</h2>
+          <h2 id="txTitle" class="font-semibold">Novo lançamento</h2>
           <div><label class="lbl">Descrição</label><input id="txDesc" required maxlength="160" class="in" placeholder="Ex.: Supermercado"></div>
           <div class="grid grid-cols-2 gap-3">
             <div><label class="lbl">Valor (R$)</label><input id="txAmount" type="number" step="0.01" min="0.01" required class="in"></div>
@@ -111,7 +129,8 @@
             <div><label class="lbl">Conta</label><select id="txAcc" class="in"></select></div>
           </div>
           <div><label class="lbl">Data do lançamento (pode ser passada ou futura)</label><input id="txDate" type="date" required class="in"></div>
-          <button class="btn">Salvar lançamento</button>
+          <button id="txSubmit" class="btn">Salvar lançamento</button>
+          <button id="txCancel" type="button" class="hidden text-xs text-slate-400 w-full text-center">Cancelar edição</button>
         </form>
         <div class="card">
           <h2 class="font-semibold mb-3">Lançamentos do mês</h2>

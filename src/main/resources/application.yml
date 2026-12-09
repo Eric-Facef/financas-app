@@ -58,3 +58,18 @@ app:
     cookie-same-site: ${COOKIE_SAMESITE:Lax}
     allowed-origins: ${ALLOWED_ORIGINS:http://localhost:5173,http://localhost:8080}
     bcrypt-strength: ${BCRYPT_STRENGTH:10}
+
+  # Integração com a Pluggy (Open Finance). Desligada por padrão: o app funciona igual sem ela.
+  pluggy:
+    enabled: ${PLUGGY_ENABLED:false}
+    base-url: ${PLUGGY_BASE_URL:https://api.pluggy.ai}
+    client-id: ${PLUGGY_CLIENT_ID:}
+    client-secret: ${PLUGGY_CLIENT_SECRET:}
+    item-id: ${PLUGGY_ITEM_ID:}
+    account-id: ${PLUGGY_ACCOUNT_ID:}
+    user-email: ${PLUGGY_USER_EMAIL:}
+    checking-account-name: ${PLUGGY_CHECKING_ACCOUNT_NAME:Santander}
+    savings-account-name: ${PLUGGY_SAVINGS_ACCOUNT_NAME:Poupança BB}
+    cutoff-date: ${PLUGGY_CUTOFF_DATE:2026-12-01}
+    transfer-cpf: ${PLUGGY_TRANSFER_CPF:}
+    sync-cron: "${PLUGGY_SYNC_CRON:0 30 7,20 * * *}"

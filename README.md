@@ -126,3 +126,54 @@ Na raiz do projeto, o arquivo `.env` (já no `.gitignore`) é lido automaticamen
 - Saldo anterior = saldo no fim do dia anterior ao período. Lançamentos com data futura aparecem em **Agendados** e não entram no saldo.
 - O cálculo está em `statement/StatementCalculator` (classe pura, com testes em `StatementCalculatorTest`).
 - Front: filtros Tudo/Entradas/Saídas, **Imprimir / PDF** (impressão do navegador, com estilo próprio de papel) e **Baixar CSV** (separador `;`, abre no Excel em pt-BR).
+
+## Integração com a Pluggy (Open Finance)
+
+Importa sozinho os lançamentos da conta corrente (Santander) para você só corrigir o que precisar.
+**Desligada por padrão**: sem as variáveis abaixo o app funciona exatamente como antes.
+
+### Como funciona
+- Roda 2x por dia (07:30 e 20:30, horário de São Paulo) e também pelo botão **Sincronizar agora** (aba Dashboard).
+- Lê da Pluggy as transações **confirmadas** (`POSTED`) que ela já tem. É só leitura: o Meu Pluggy se atualiza sozinho
+  (cerca de 1x por dia) e **não aceita pedido de atualização por API**, então o que aconteceu hoje pode só aparecer amanhã.
+  A mensagem do card mostra a data dos dados do banco.
+- Para cada transação, nesta ordem:
+  1. antes da data de corte ou já conhecida (mesmo id): ignora;
+  2. parecida com um lançamento **manual** (mesma conta, valor e sentido, data ±2 dias): só liga os dois, não cria nada;
+  3. Pix de/para o CPF configurado em `PLUGGY_TRANSFER_CPF`: vira **transferência** entre a conta corrente e a poupança;
+  4. senão: cria o lançamento (categoria sugerida, ou "Outros"/"Outras receitas") marcado **para revisar**.
+- Se houver mais de um lançamento manual equivalente, liga o de data mais próxima e marca para revisar.
+- Os importados aparecem no card **Para revisar** (✓ confere, ✎ edita categoria/descrição, ✕ ignora).
+  Excluir um importado **não** o traz de volta na próxima sincronização.
+- Datas do banco vêm em UTC e são convertidas para São Paulo.
+- O JSON cru da Pluggy (com CPF e nome de terceiros) nunca é gravado.
+
+### Atualização dos dados
+A API recusa atualizar conexões do Meu Pluggy (`HTTP 400 MEU_PLUGGY_ITEM_UPDATE_NOT_ALLOWED`), então o app nunca pede
+atualização: ele lê o que a Pluggy já buscou no banco. Ler não gasta o limite mensal do Open Finance.
+
+### Variáveis de ambiente (Render → Environment)
+| Variável | Obrigatória | O que é |
+|---|---|---|
+| `PLUGGY_ENABLED` | sim | `true` para ligar |
+| `PLUGGY_CLIENT_ID` / `PLUGGY_CLIENT_SECRET` | sim | credenciais da aplicação no dashboard.pluggy.ai (**secret nunca no repositório**) |
+| `PLUGGY_ITEM_ID` | sim | itemId da conexão MeuPluggy |
+| `PLUGGY_ACCOUNT_ID` | sim | id (na Pluggy) da conta corrente: veja `GET /accounts?itemId=...` |
+| `PLUGGY_USER_EMAIL` | sim | e-mail do seu usuário no app (só ele sincroniza) |
+| `PLUGGY_CHECKING_ACCOUNT_NAME` | não | nome **exato** da conta corrente no app (padrão `Santander`) |
+| `PLUGGY_SAVINGS_ACCOUNT_NAME` | não | nome da poupança que recebe as transferências (padrão `Poupança BB`) |
+| `PLUGGY_CUTOFF_DATE` | não | nada anterior é importado, `AAAA-MM-DD` (padrão `2026-12-01`) |
+| `PLUGGY_TRANSFER_CPF` | não | CPF (só dígitos) cujos Pix viram transferência para a poupança |
+| `PLUGGY_SYNC_CRON` | não | agenda (padrão `0 30 7,20 * * *`) |
+
+Se `PLUGGY_ENABLED=true` e faltar algo obrigatório, o app **não sobe** e diz qual variável falta.
+
+### Endpoints
+- `GET /api/v1/pluggy/status`: estado da última sincronização (`available=false` esconde o card).
+- `POST /api/v1/pluggy/sync`: sincroniza agora (só o usuário de `PLUGGY_USER_EMAIL`).
+- `GET /api/v1/transactions/review`, `POST /api/v1/transactions/{id}/reviewed`, `POST /api/v1/transactions/review/clear`.
+
+### Se parar de funcionar
+A tela mostra o erro da última tentativa. Status de item que pede ação (`LOGIN_ERROR` etc.) significa
+reconectar o banco em meu.pluggy.ai; confira se o `PLUGGY_ITEM_ID` continua o mesmo. O resto do app
+(lançamentos manuais, saldos, gráficos) não depende da integração.

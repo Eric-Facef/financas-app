@@ -1,6 +1,7 @@
 package com.eric.financas.transaction.dto;
 
 import com.eric.financas.transaction.Transaction;
+import com.eric.financas.transaction.TransactionSource;
 import com.eric.financas.transaction.TransactionType;
 
 import java.math.BigDecimal;
@@ -21,6 +22,8 @@ public record TransactionResponse(
         String categoryIcon,
         String categoryColor,
         UUID transferId,
+        TransactionSource source,
+        boolean needsReview,
         Instant createdAt
 ) {
     /** Chamar dentro de uma transação (acessa associações lazy). */
@@ -33,6 +36,6 @@ public record TransactionResponse(
                 category != null ? category.getName() : null,
                 category != null ? category.getIcon() : null,
                 category != null ? category.getColor() : null,
-                t.getTransferId(), t.getCreatedAt());
+                t.getTransferId(), t.getSource(), t.isNeedsReview(), t.getCreatedAt());
     }
 }

@@ -7,6 +7,7 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -106,4 +107,35 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID>,
                                          @Param("type") TransactionType type,
                                          @Param("periodStart") LocalDate periodStart,
                                          @Param("periodEnd") LocalDate periodEnd);
+
+    // ------------------------------------------------------------ integração Pluggy
+
+    /** Inclui excluídos: excluir um importado significa "ignorar", então ele não volta na próxima sincronização. */
+    boolean existsByUserIdAndExternalId(UUID userId, String externalId);
+
+    /**
+     * Lançamentos ainda não ligados ao banco que podem ser a mesma transação (mesma conta, valor e sentido,
+     * numa janela de datas). O desempate fica no TransactionMatcher.
+     */
+    @Query("""
+            select t from Transaction t
+            where t.userId = :userId and t.account.id = :accountId and t.deletedAt is null
+              and t.externalId is null and t.amount = :amount and t.type in :types
+              and t.occurredOn between :from and :to
+            """)
+    List<Transaction> findMatchCandidates(@Param("userId") UUID userId,
+                                          @Param("accountId") UUID accountId,
+                                          @Param("amount") BigDecimal amount,
+                                          @Param("types") Collection<TransactionType> types,
+                                          @Param("from") LocalDate from,
+                                          @Param("to") LocalDate to);
+
+    @EntityGraph(attributePaths = {"account", "category"})
+    List<Transaction> findByUserIdAndNeedsReviewTrueAndDeletedAtIsNullOrderByOccurredOnDescCreatedAtDesc(UUID userId);
+
+    long countByUserIdAndNeedsReviewTrueAndDeletedAtIsNull(UUID userId);
+
+    @Modifying
+    @Query("update Transaction t set t.needsReview = false where t.userId = :userId and t.needsReview = true and t.deletedAt is null")
+    int clearReview(@Param("userId") UUID userId);
 }

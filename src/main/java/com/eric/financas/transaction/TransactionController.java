@@ -23,6 +23,8 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.YearMonth;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Tag(name = "Lançamentos")
@@ -43,6 +45,23 @@ public class TransactionController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
         return service.search(user.id(), new TransactionFilter(month, type, categoryId, accountId), page, size);
+    }
+
+    /** Importados do banco (ou ligados de forma ambígua) que ainda não foram conferidos. */
+    @GetMapping("/review")
+    public List<TransactionResponse> pendingReview(@AuthenticationPrincipal AuthenticatedUser user) {
+        return service.pendingReview(user.id());
+    }
+
+    @PostMapping("/review/clear")
+    public Map<String, Integer> clearReview(@AuthenticationPrincipal AuthenticatedUser user) {
+        return Map.of("cleared", service.markAllReviewed(user.id()));
+    }
+
+    @PostMapping("/{id}/reviewed")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void markReviewed(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable UUID id) {
+        service.markReviewed(user.id(), id);
     }
 
     @GetMapping("/{id}")

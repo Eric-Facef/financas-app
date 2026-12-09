@@ -5,7 +5,7 @@
 // Para outro endereço, defina window.API_BASE antes de carregar este arquivo.
 const DEV_PORTS = ['5500', '5501', '5173'];
 const API = window.API_BASE ?? (DEV_PORTS.includes(location.port) ? `http://${location.hostname}:8080` : '');
-const state = { token: null, accounts: [], categories: [], dash: null, chart: null, registering: false, editingAcc: null, stmt: null, stFilter: 'all', txs: [], hidden: false, printing: false, notes: [], wd: null, wdChart: null, wdMode: 'total', editingNote: null };
+const state = { token: null, accounts: [], categories: [], dash: null, chart: null, registering: false, editingAcc: null, stmt: null, stFilter: 'all', txs: [], hidden: false, printing: false, notes: [], wd: null, wdChart: null, wdMode: 'total', editingNote: null, editingTx: null, review: [], pluggy: null };
 
 const store = {
   get: (k, d = null) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } },
@@ -76,10 +76,10 @@ function refresh() {
 
 function showAuth(note) {
   state.token = null;
-  Object.assign(state, { dash: null, accounts: [], txs: [], stmt: null, notes: [], wd: null, editingNote: null });
+  Object.assign(state, { dash: null, accounts: [], txs: [], stmt: null, notes: [], wd: null, editingNote: null, editingTx: null, review: [], pluggy: null });
   state.chart?.destroy(); state.chart = null;
   state.wdChart?.destroy(); state.wdChart = null;
-  ['summary', 'accGroups', 'txList', 'stmtDoc', 'savCards', 'accList', 'auditBody', 'pkList', 'txCat', 'txAcc', 'gFrom', 'gTo', 'rFrom', 'rTo', 'stAcc', 'noteList'].forEach((id) => ($(id).innerHTML = ''));
+  ['summary', 'accGroups', 'txList', 'stmtDoc', 'savCards', 'accList', 'auditBody', 'pkList', 'txCat', 'txAcc', 'gFrom', 'gTo', 'rFrom', 'rTo', 'stAcc', 'noteList', 'reviewList'].forEach((id) => ($(id).innerHTML = ''));
   ['leftover', 'rBalance', 'expTotal', 'wdTop', 'wdSub'].forEach((id) => ($(id).textContent = ''));
   $('appView').classList.add('hidden');
   $('authView').classList.remove('hidden');
@@ -132,16 +132,18 @@ async function load() {
   if (!/^\d{4}-\d{2}$/.test($('month').value)) $('month').value = currentMonth();
   const month = $('month').value;
   try {
-    const [dash, cats, txs, audit, wd, notes] = await Promise.all([
+    const [dash, cats, txs, audit, wd, notes, review, pluggy] = await Promise.all([
       api(`/dashboard?month=${month}`),
       api('/categories'),
       api(`/transactions?month=${month}&size=100`),
       api('/audit?size=50'),
       api(`/reports/weekday?month=${month}`).catch(() => null),
       api('/notes').catch(() => null),
+      api('/transactions/review').catch(() => []),
+      api('/pluggy/status').catch(() => null),
     ]);
-    Object.assign(state, { dash, accounts: dash.accounts, categories: cats, txs: txs.content, wd, notes: notes ?? state.notes });
-    renderAccounts(); renderChart(); renderSelects(); renderTransactions(state.txs); renderAudit(audit.content); renderSavings(); renderAccountsTab(); renderWeekday(); renderNotes();
+    Object.assign(state, { dash, accounts: dash.accounts, categories: cats, txs: txs.content, wd, notes: notes ?? state.notes, review: review ?? [], pluggy });
+    renderAccounts(); renderChart(); renderSelects(); renderTransactions(state.txs); renderAudit(audit.content); renderSavings(); renderAccountsTab(); renderWeekday(); renderNotes(); renderReview(); renderPluggy();
   } catch (err) { toast(err.message, true); }
 }
 
@@ -205,16 +207,40 @@ function renderSelects() {
   if ([...$('stAcc').options].some((o) => o.value === prevStmt)) $('stAcc').value = prevStmt;
 }
 
-function renderTransactions(list) {
-  $('txList').innerHTML = list.length ? list.map((t) => {
-    const credit = t.type === 'INCOME' || t.type === 'TRANSFER_IN';
-    return `<div class="flex items-center justify-between p-3 rounded-xl bg-slate-900/60 border border-slate-800">
+// Uma linha de lançamento. Na lista de revisão (review=true) mostra também o botão "conferido".
+function txRow(t, review = false) {
+  const credit = t.type === 'INCOME' || t.type === 'TRANSFER_IN';
+  const badges = `${t.source === 'IMPORTED' ? ' <span class="text-cyan-400" title="Veio do banco">🏦</span>' : ''}${t.needsReview && !review ? ' <span class="text-amber-400">· revisar</span>' : ''}`;
+  return `<div class="flex items-center justify-between p-3 rounded-xl bg-slate-900/60 border border-slate-800">
       <div class="flex items-center gap-3 min-w-0"><span class="text-xl">${t.transferId ? '🔁' : esc(t.categoryIcon || '💳')}</span>
-        <div class="min-w-0"><p class="text-sm font-semibold truncate">${esc(t.description)}</p>
+        <div class="min-w-0"><p class="text-sm font-semibold truncate">${esc(t.description)}${badges}</p>
         <p class="text-xs text-slate-400">${esc(t.categoryName || t.accountName)} · ${esc(t.accountName)} · ${fmtDate(t.occurredOn)}${t.occurredOn > iso() ? ' <span class="text-amber-400">(agendado)</span>' : ''}</p></div></div>
       <div class="flex items-center gap-3"><span class="text-sm font-bold font-mono ${credit ? 'text-emerald-400' : 'text-red-400'}">${credit ? '+' : '-'} ${brl(t.amount)}</span>
-        <button data-del="${esc(t.id)}" class="text-slate-500 hover:text-red-400" title="Excluir">✕</button></div></div>`;
-  }).join('') : '<p class="text-sm text-slate-500 text-center py-4">Nenhum lançamento neste mês.</p>';
+        ${review ? `<button data-tok="${esc(t.id)}" class="text-emerald-400 hover:text-emerald-300" title="Está certo, marcar como revisado">✓</button>` : ''}
+        ${t.transferId ? '' : `<button data-tedit="${esc(t.id)}" class="text-slate-500 hover:text-cyan-400" title="Editar">✎</button>`}
+        <button data-del="${esc(t.id)}" class="text-slate-500 hover:text-red-400" title="${t.source === 'IMPORTED' ? 'Excluir (não volta na próxima sincronização)' : 'Excluir'}">✕</button></div></div>`;
+}
+
+function renderTransactions(list) {
+  $('txList').innerHTML = list.length ? list.map((t) => txRow(t)).join('')
+    : '<p class="text-sm text-slate-500 text-center py-4">Nenhum lançamento neste mês.</p>';
+}
+
+function renderReview() {
+  const list = state.review ?? [];
+  $('reviewCard').classList.toggle('hidden', list.length === 0);
+  $('reviewCount').textContent = list.length ? `(${list.length})` : '';
+  $('reviewList').innerHTML = list.map((t) => txRow(t, true)).join('');
+}
+
+function renderPluggy() {
+  const p = state.pluggy;
+  $('pluggyCard').classList.toggle('hidden', !p?.available);
+  if (!p?.available) return;
+  const last = p.lastRunAt
+    ? `Última tentativa: ${esc(new Date(p.lastRunAt).toLocaleString('pt-BR'))} · ${p.lastStatus === 'ERRO' ? '<span class="text-red-400">erro</span>' : '<span class="text-emerald-400">ok</span>'}`
+    : 'Ainda não sincronizado.';
+  $('pluggyInfo').innerHTML = `${last}${p.lastMessage ? `<br>${esc(p.lastMessage)}` : ''}`;
 }
 
 function renderAudit(list) {
@@ -242,25 +268,83 @@ function renderAccountsTab() {
 $('txType').onchange = renderSelects;
 $('month').onchange = load;
 
+// ---- criar / editar lançamento
+function resetTxForm() {
+  state.editingTx = null;
+  $('txForm').reset(); $('txDate').value = iso();
+  $('txTitle').textContent = 'Novo lançamento'; $('txSubmit').textContent = 'Salvar lançamento';
+  $('txCancel').classList.add('hidden');
+  renderSelects();
+}
+
+function startEdit(t) {
+  state.editingTx = t.id;
+  $('txType').value = t.type === 'INCOME' ? 'INCOME' : 'EXPENSE';
+  renderSelects();                                   // recarrega as categorias do tipo escolhido
+  if (t.categoryId) $('txCat').value = t.categoryId;
+  $('txAcc').value = t.accountId;
+  $('txDesc').value = t.description;
+  $('txAmount').value = Number(t.amount).toFixed(2);
+  $('txDate').value = t.occurredOn;
+  $('txTitle').textContent = 'Editar lançamento'; $('txSubmit').textContent = 'Salvar alterações';
+  $('txCancel').classList.remove('hidden');
+  $('txForm').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+$('txCancel').onclick = resetTxForm;
+
 $('txForm').onsubmit = async (e) => {
   e.preventDefault();
+  const body = {
+    accountId: $('txAcc').value, categoryId: $('txCat').value, type: $('txType').value,
+    amount: Number(Number($('txAmount').value).toFixed(2)), description: $('txDesc').value, occurredOn: $('txDate').value,
+  };
   try {
-    await api('/transactions', { method: 'POST', body: {
-      accountId: $('txAcc').value, categoryId: $('txCat').value, type: $('txType').value,
-      amount: Number(Number($('txAmount').value).toFixed(2)), description: $('txDesc').value, occurredOn: $('txDate').value,
-    } });
-    const date = $('txDate').value;
-    e.target.reset(); $('txDate').value = iso(); toast('Lançamento salvo');
-    $('month').value = date.slice(0, 7);   // mostra o mês do lançamento, mesmo que seja outro
+    if (state.editingTx) await api(`/transactions/${state.editingTx}`, { method: 'PUT', body });
+    else await api('/transactions', { method: 'POST', body });
+    toast(state.editingTx ? 'Lançamento atualizado' : 'Lançamento salvo');
+    resetTxForm();
+    $('month').value = body.occurredOn.slice(0, 7);   // mostra o mês do lançamento, mesmo que seja outro
     await load();
   } catch (err) { toast(err.message, true); }
 };
 
-$('txList').onclick = async (e) => {
-  const id = e.target.dataset.del;
-  if (!id || !confirm('Excluir este lançamento?')) return;
-  try { await api(`/transactions/${id}`, { method: 'DELETE' }); toast('Lançamento excluído'); await load(); }
+// Ações das linhas (lista do mês e lista "Para revisar"): excluir, editar, marcar como conferido
+async function rowAction(e) {
+  const btn = e.target.closest('button');
+  if (!btn) return;
+  const { del, tedit, tok } = btn.dataset;
+  try {
+    if (del) {
+      if (!confirm('Excluir este lançamento?')) return;
+      await api(`/transactions/${del}`, { method: 'DELETE' });
+      if (state.editingTx === del) resetTxForm();
+      toast('Lançamento excluído'); await load();
+    } else if (tok) {
+      await api(`/transactions/${tok}/reviewed`, { method: 'POST' }); await load();
+    } else if (tedit) {
+      const t = [...state.txs, ...state.review].find((x) => x.id === tedit);
+      if (t) startEdit(t);
+    }
+  } catch (err) { toast(err.message, true); }
+}
+$('txList').onclick = rowAction;
+$('reviewList').onclick = rowAction;
+
+$('reviewAll').onclick = async () => {
+  if (!confirm('Marcar todos os lançamentos como revisados?')) return;
+  try { await api('/transactions/review/clear', { method: 'POST' }); await load(); }
   catch (err) { toast(err.message, true); }
+};
+
+// ---- sincronização com o banco (Pluggy)
+$('pluggySync').onclick = async () => {
+  const btn = $('pluggySync');
+  btn.disabled = true; btn.textContent = 'Sincronizando…';
+  try {
+    const r = await api('/pluggy/sync', { method: 'POST' });
+    toast(r.message);
+  } catch (err) { toast(err.message, true); }
+  finally { btn.disabled = false; btn.textContent = 'Sincronizar agora'; await load(); }
 };
 
 const balanceOf = (id) => state.accounts.find((a) => a.id === id)?.balance ?? 0;

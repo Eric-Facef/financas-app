@@ -23,6 +23,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -71,9 +72,28 @@ public class TransactionService {
             throw new BusinessException("Transferências não podem ser editadas; exclua e refaça");
         }
         apply(t, userId, req);
+        t.setNeedsReview(false);   // o usuário mexeu: está conferido
 
         audit.record(userId, AuditAction.EDITAR_LANCAMENTO, "Transaction", t.getId().toString(), details(t));
         return TransactionResponse.from(t);
+    }
+
+    /** Lançamentos importados (ou ligados de forma ambígua) que ainda esperam conferência. */
+    @Transactional(readOnly = true)
+    public List<TransactionResponse> pendingReview(UUID userId) {
+        return transactions.findByUserIdAndNeedsReviewTrueAndDeletedAtIsNullOrderByOccurredOnDescCreatedAtDesc(userId)
+                .stream().map(TransactionResponse::from).toList();
+    }
+
+    /** Marca como conferido sem alterar nada (vale também para transferências, que não são editáveis). */
+    @Transactional
+    public void markReviewed(UUID userId, UUID id) {
+        findOwned(userId, id).setNeedsReview(false);
+    }
+
+    @Transactional
+    public int markAllReviewed(UUID userId) {
+        return transactions.clearReview(userId);
     }
 
     @Transactional

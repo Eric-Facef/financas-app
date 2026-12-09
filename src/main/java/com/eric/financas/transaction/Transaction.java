@@ -62,6 +62,19 @@ public class Transaction {
     @Column(name = "transfer_id")
     private UUID transferId;
 
+    /** MANUAL (digitado no app) ou IMPORTED (veio do banco via Pluggy). */
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 10)
+    private TransactionSource source = TransactionSource.MANUAL;
+
+    /** Id da transação no banco (Pluggy). Presente também em manuais que foram ligados a uma do banco. */
+    @Column(name = "external_id", length = 64)
+    private String externalId;
+
+    /** Importado (ou ligado de forma ambígua) e ainda não conferido pelo usuário. */
+    @Column(name = "needs_review", nullable = false)
+    private boolean needsReview;
+
     /** Exclusão lógica: preserva histórico e auditoria. */
     @Column(name = "deleted_at")
     private Instant deletedAt;
