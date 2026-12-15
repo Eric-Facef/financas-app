@@ -76,7 +76,7 @@ public class PluggyImportService {
                 continue;
             }
 
-            boolean toTransferCpf = !props.transferCpf().isEmpty() && props.transferCpf().equals(tx.counterpartDocument());
+            boolean toTransferCpf = props.isTransferCounterpart(tx.counterpartDocument(), tx.counterpartAccount());
 
             // 1) já existe um lançamento manual equivalente? Só liga.
             List<Transaction> found = transactions.findMatchCandidates(userId, checking.getId(), tx.amount(),

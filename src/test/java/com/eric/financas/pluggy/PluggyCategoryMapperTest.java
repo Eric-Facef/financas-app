@@ -11,7 +11,7 @@ class PluggyCategoryMapperTest {
 
     private static BankTransaction tx(boolean credit, String description, String category) {
         return new BankTransaction("x", LocalDate.of(2026, 12, 1), BigDecimal.ONE, credit, description, category,
-                null, null, null);
+                null, null, null, null);
     }
 
     @Test

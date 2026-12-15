@@ -140,7 +140,7 @@ Importa sozinho os lançamentos da conta corrente (Santander) para você só cor
 - Para cada transação, nesta ordem:
   1. antes da data de corte ou já conhecida (mesmo id): ignora;
   2. parecida com um lançamento **manual** (mesma conta, valor e sentido, data ±2 dias): só liga os dois, não cria nada;
-  3. Pix de/para o CPF configurado em `PLUGGY_TRANSFER_CPF`: vira **transferência** entre a conta corrente e a poupança;
+  3. Pix de/para o CPF configurado em `PLUGGY_TRANSFER_CPF` (um ou mais): vira **transferência** entre a conta corrente e a poupança;
   4. senão: cria o lançamento (categoria sugerida, ou "Outros"/"Outras receitas") marcado **para revisar**.
 - Se houver mais de um lançamento manual equivalente, liga o de data mais próxima e marca para revisar.
 - Os importados aparecem no card **Para revisar** (✓ confere, ✎ edita categoria/descrição, ✕ ignora).
@@ -163,7 +163,8 @@ atualização: ele lê o que a Pluggy já buscou no banco. Ler não gasta o limi
 | `PLUGGY_CHECKING_ACCOUNT_NAME` | não | nome **exato** da conta corrente no app (padrão `Santander`) |
 | `PLUGGY_SAVINGS_ACCOUNT_NAME` | não | nome da poupança que recebe as transferências (padrão `Poupança BB`) |
 | `PLUGGY_CUTOFF_DATE` | não | nada anterior é importado, `AAAA-MM-DD` (padrão `2026-12-01`) |
-| `PLUGGY_TRANSFER_CPF` | não | CPF (só dígitos) cujos Pix viram transferência para a poupança |
+| `PLUGGY_TRANSFER_ACCOUNT` | não | número da conta da poupança do outro lado do Pix (sem agência; traço e zeros à esquerda não importam). Use quando o CPF não basta, por exemplo poupança no nome da sua mãe que também tem outra conta com o mesmo CPF. Se informar CPF **e** conta, o Pix precisa casar com os dois |
+| `PLUGGY_TRANSFER_CPF` | não | CPF cujos Pix viram transferência para a poupança. Pode ter mais de um, separados por vírgula (ex.: o seu e o do titular da poupança, se ela estiver no nome de outra pessoa) |
 | `PLUGGY_SYNC_CRON` | não | agenda (padrão `0 30 7,20 * * *`) |
 
 Se `PLUGGY_ENABLED=true` e faltar algo obrigatório, o app **não sobe** e diz qual variável falta.

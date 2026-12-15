@@ -37,6 +37,7 @@ public final class PluggyNormalizer {
         String doc = counterpart != null && counterpart.documentNumber() != null
                 ? digitsOnly(counterpart.documentNumber().value()) : "";
         String name = counterpart != null ? blankToNull(counterpart.name()) : null;
+        String account = counterpart != null ? normalizeAccount(counterpart.accountNumber()) : null;
 
         return Optional.of(new BankTransaction(
                 t.id().trim(),
@@ -47,7 +48,17 @@ public final class PluggyNormalizer {
                 t.category(),
                 t.operationType(),
                 doc.isEmpty() ? null : doc,
-                name));
+                name,
+                account));
+    }
+
+    /** Só dígitos e sem zeros à esquerda: "00000000000510005985-7" vira "5100059857". Vazio vira null. */
+    static String normalizeAccount(String raw) {
+        if (raw == null) {
+            return null;
+        }
+        String digits = raw.replaceAll("\\D", "").replaceFirst("^0+", "");
+        return digits.isEmpty() ? null : digits;
     }
 
     private static boolean isCredit(PluggyTransaction t) {

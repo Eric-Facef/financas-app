@@ -9,6 +9,7 @@ import java.time.LocalDate;
  * @param amount               sempre positivo, 2 casas
  * @param credit               true = entrada, false = saída
  * @param counterpartDocument  CPF/CNPJ (só dígitos) da outra ponta: destinatário numa saída, pagador numa entrada
+ * @param counterpartAccount   número da conta da outra ponta (só dígitos, sem zeros à esquerda), quando o banco informa
  */
 public record BankTransaction(
         String id,
@@ -19,6 +20,7 @@ public record BankTransaction(
         String pluggyCategory,
         String operationType,
         String counterpartDocument,
-        String counterpartName
+        String counterpartName,
+        String counterpartAccount
 ) {
 }

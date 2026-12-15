@@ -72,4 +72,5 @@ app:
     savings-account-name: ${PLUGGY_SAVINGS_ACCOUNT_NAME:Poupança BB}
     cutoff-date: ${PLUGGY_CUTOFF_DATE:2026-12-01}
     transfer-cpf: ${PLUGGY_TRANSFER_CPF:}
+    transfer-account: ${PLUGGY_TRANSFER_ACCOUNT:}
     sync-cron: "${PLUGGY_SYNC_CRON:0 30 7,20 * * *}"

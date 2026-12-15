@@ -112,4 +112,29 @@ class PluggyNormalizerTest {
         assertEquals(new BigDecimal("9.90"), n.amount());
         assertEquals("63400101000170", n.counterpartDocument());
     }
+
+    /** Pix da poupança (conta no nome de outra pessoa): a conta da outra ponta vem no payer, com zeros e traço. */
+    @Test
+    void counterpartAccountIsNormalizedFromPayer() throws Exception {
+        String json = """
+                {"results":[{"id":"p1","description":"PIX RECEBIDO   FULANA","amount":50,"date":"2026-12-14T10:08:01.273Z",
+                "status":"POSTED","type":"CREDIT","operationType":"PIX",
+                "paymentData":{"payer":{"accountNumber":"00000000000510005985-7","branchNumber":"6949",
+                "documentNumber":{"type":"CPF","value":"111.444.777-35"},"routingNumber":"001"},
+                "receiver":{"accountNumber":null,"documentNumber":{"type":"CPF","value":"529.982.247-25"}},
+                "paymentMethod":"PIX"}}]}
+                """;
+        var page = new ObjectMapper().readValue(json, com.eric.financas.pluggy.dto.PluggyPage.class);
+        var n = PluggyNormalizer.normalize(page.results().get(0), SP).orElseThrow();
+
+        assertEquals("5100059857", n.counterpartAccount());
+        assertEquals("11144477735", n.counterpartDocument());
+    }
+
+    @Test
+    void missingAccountBecomesNull() {
+        var n = PluggyNormalizer.normalize(tx("PIX ENVIADO", "-5", "2026-12-01T10:00:00Z", "DEBIT", "POSTED",
+                party(null, ""), party(null, "111.444.777-35")), SP).orElseThrow();
+        assertNull(n.counterpartAccount());
+    }
 }

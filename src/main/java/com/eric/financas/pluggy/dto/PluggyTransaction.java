@@ -32,7 +32,10 @@ public record PluggyTransaction(
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record Party(String name, DocumentNumber documentNumber) {
+    public record Party(String name, DocumentNumber documentNumber, String accountNumber) {
+        public Party(String name, DocumentNumber documentNumber) {
+            this(name, documentNumber, null);
+        }
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

@@ -1,0 +1,61 @@
+# Blueprint do Render. No painel: New > Blueprint > escolha o repositório.
+# Variáveis com "sync: false" são pedidas no primeiro deploy (nunca ficam no repositório).
+services:
+  - type: web
+    name: financas-app
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    # Não consulta o banco (management.health.db.enabled=false), então não acorda o Neon à toa
+    healthCheckPath: /actuator/health
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: prod
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DB_POOL_SIZE
+        value: "3"
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: COOKIE_SAMESITE
+        value: Lax
+
+      # --- Banco (Neon): pooler no DATABASE_URL, host direto no FLYWAY_URL ---
+      - key: DATABASE_URL
+        sync: false
+      - key: FLYWAY_URL
+        sync: false
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+
+      # --- Preencha depois que souber a URL final do serviço (ex.: financas-app-xxxx.onrender.com) ---
+      - key: PASSKEY_RP_ID        # só o domínio, sem https://
+        sync: false
+      - key: ALLOWED_ORIGINS      # https://<dominio>
+        sync: false
+
+      # --- Pluggy ---
+      - key: PLUGGY_ENABLED
+        value: "true"
+      - key: PLUGGY_CLIENT_ID
+        sync: false
+      - key: PLUGGY_CLIENT_SECRET
+        sync: false
+      - key: PLUGGY_ITEM_ID
+        sync: false
+      - key: PLUGGY_ACCOUNT_ID
+        sync: false
+      - key: PLUGGY_USER_EMAIL
+        sync: false
+      - key: PLUGGY_CHECKING_ACCOUNT_NAME
+        value: Santander
+      - key: PLUGGY_SAVINGS_ACCOUNT_NAME
+        value: Poupança BB
+      - key: PLUGGY_CUTOFF_DATE
+        value: "2026-12-01"
+      - key: PLUGGY_TRANSFER_CPF
+        sync: false
+      - key: PLUGGY_TRANSFER_ACCOUNT
+        sync: false
